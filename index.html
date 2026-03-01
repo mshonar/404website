@@ -15,12 +15,15 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+    }
+
+    body {
       background-color: #ffffff;
-      transition: background-color 0.8s ease;
+      transition: background-color 0.8s ease-in-out;
     }
 
     body.dark {
-      background-color: #000000;
+      background-color: #0a0a0a;
     }
 
     #container {
@@ -30,8 +33,11 @@
       justify-content: center;
       height: 100vh;
       user-select: none;
-      touch-action: manipulation;
       cursor: default;
+    }
+
+    #text-group {
+      text-align: center;
     }
 
     #text-404 {
@@ -54,104 +60,104 @@
 </head>
 <body>
   <div id="container">
-    <div id="text-404">404</div>
-    <div id="text-hint">don't click anywhere</div>
+    <div id="text-group">
+      <div id="text-404">404</div>
+      <div id="text-hint">don't click anywhere</div>
+    </div>
   </div>
   <script>
-    const GRAVITY = 1200;
+    const GRAVITY = 1800;
     const BOUNCE_DAMPING = 0.3;
-    const BOUNCE_THRESHOLD = 50;
-    const SETTLE_DELAY = 300;
+    const BOUNCE_THRESHOLD = 60;
 
     let started = false;
-    let lastTime = 0;
-    let darkModeTriggered = false;
-    const elements = [];
+    let velocity = 0;
+    let offsetY = 0;
+    let lastTime = null;
+    let settled = false;
+    let settledTime = 0;
+    let floorRemoved = false;
 
-    document.addEventListener('click', function handleClick() {
+    const textGroup = document.getElementById('text-group');
+    const text404 = document.getElementById('text-404');
+
+    document.addEventListener('click', function () {
       if (started) return;
       started = true;
-      document.removeEventListener('click', handleClick);
 
-      const el404 = document.getElementById('text-404');
-      const elHint = document.getElementById('text-hint');
+      // Capture current position before removing from flex layout
+      const rect = textGroup.getBoundingClientRect();
 
-      [el404, elHint].forEach(function (el) {
-        const rect = el.getBoundingClientRect();
-        elements.push({
-          el: el,
-          y: 0,
-          vy: 0,
-          initialTop: rect.top,
-          height: rect.height,
-          settled: false,
-          settledTime: 0,
-          floorRemoved: false,
-          hasExited: false
-        });
-        el.style.position = 'fixed';
-        el.style.left = rect.left + 'px';
-        el.style.top = rect.top + 'px';
-        el.style.margin = '0';
-      });
+      // Move text-group out of container and onto body directly
+      document.body.appendChild(textGroup);
 
+      // Pin it at the exact same position with fixed positioning
+      textGroup.style.position = 'fixed';
+      textGroup.style.left = rect.left + 'px';
+      textGroup.style.top = rect.top + 'px';
+      textGroup.style.width = rect.width + 'px';
+
+      // Hide the now-empty container
       document.getElementById('container').style.display = 'none';
 
-      lastTime = performance.now();
+      offsetY = 0;
+      velocity = 0;
+
       requestAnimationFrame(update);
     });
 
     function update(currentTime) {
+      if (lastTime === null) {
+        lastTime = currentTime;
+        requestAnimationFrame(update);
+        return;
+      }
+
       const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
       lastTime = currentTime;
 
-      const viewportHeight = window.innerHeight;
-      let allExited = true;
+      // Apply gravity
+      velocity += GRAVITY * dt;
+      offsetY += velocity * dt;
 
-      elements.forEach(function (obj) {
-        if (obj.hasExited) return;
+      // Get floor boundary
+      const groupRect = textGroup.getBoundingClientRect();
+      const viewportH = window.innerHeight;
+      const initialTop = parseFloat(textGroup.style.top);
+      const groupHeight = groupRect.height;
+      const floorY = viewportH - initialTop - groupHeight;
 
-        obj.vy += GRAVITY * dt;
-        obj.y += obj.vy * dt;
+      // Bounce off bottom of viewport
+      if (!floorRemoved && offsetY >= floorY) {
+        offsetY = floorY;
+        velocity = -Math.abs(velocity) * BOUNCE_DAMPING;
 
-        const elementBottom = obj.initialTop + obj.y + obj.height;
-
-        if (elementBottom >= viewportHeight && !obj.floorRemoved) {
-          obj.y = viewportHeight - obj.initialTop - obj.height;
-          obj.vy = -obj.vy * BOUNCE_DAMPING;
-
-          if (Math.abs(obj.vy) < BOUNCE_THRESHOLD) {
-            obj.vy = 0;
-            if (!obj.settled) {
-              obj.settled = true;
-              obj.settledTime = currentTime;
-            }
+        if (Math.abs(velocity) < BOUNCE_THRESHOLD) {
+          velocity = 0;
+          if (!settled) {
+            settled = true;
+            settledTime = currentTime;
           }
         }
+      }
 
-        if (obj.settled && !obj.floorRemoved && currentTime - obj.settledTime > SETTLE_DELAY) {
-          obj.floorRemoved = true;
-          obj.vy = 0;
-        }
+      // After settling briefly at bottom, remove floor so it falls through
+      if (settled && !floorRemoved && currentTime - settledTime > 400) {
+        floorRemoved = true;
+        velocity = 100; // gentle push downward
+      }
 
-        obj.el.style.transform = 'translateY(' + obj.y + 'px)';
+      // Apply transform
+      textGroup.style.transform = 'translateY(' + offsetY + 'px)';
 
-        const elementTop = obj.initialTop + obj.y;
-        if (elementTop > viewportHeight) {
-          obj.hasExited = true;
-        } else {
-          allExited = false;
-        }
-      });
-
-      if (!darkModeTriggered && elements[0] && elements[0].hasExited) {
+      // Check if 404 has exited the viewport
+      const rect404 = text404.getBoundingClientRect();
+      if (rect404.top >= viewportH) {
         document.body.classList.add('dark');
-        darkModeTriggered = true;
+        return; // stop animation
       }
 
-      if (!allExited) {
-        requestAnimationFrame(update);
-      }
+      requestAnimationFrame(update);
     }
   </script>
 </body>
