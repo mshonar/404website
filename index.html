@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+      transition: background-color 0.8s ease;
+    }
+
+    body.dark {
+      background-color: #000000;
+    }
+
+    #container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      user-select: none;
+      touch-action: manipulation;
+      cursor: default;
+    }
+
+    #text-404 {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      font-size: clamp(6rem, 15vw, 12rem);
+      font-weight: 700;
+      color: #1a1a1a;
+      line-height: 1;
+    }
+
+    #text-hint {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      font-size: clamp(0.9rem, 2vw, 1.25rem);
+      font-weight: 300;
+      color: #999999;
+      margin-top: 1rem;
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="text-404">404</div>
+    <div id="text-hint">don't click anywhere</div>
+  </div>
+  <script>
+    const GRAVITY = 1200;
+    const BOUNCE_DAMPING = 0.3;
+    const BOUNCE_THRESHOLD = 50;
+    const SETTLE_DELAY = 300;
+
+    let started = false;
+    let lastTime = 0;
+    let darkModeTriggered = false;
+    const elements = [];
+
+    document.addEventListener('click', function handleClick() {
+      if (started) return;
+      started = true;
+      document.removeEventListener('click', handleClick);
+
+      const el404 = document.getElementById('text-404');
+      const elHint = document.getElementById('text-hint');
+
+      [el404, elHint].forEach(function (el) {
+        const rect = el.getBoundingClientRect();
+        elements.push({
+          el: el,
+          y: 0,
+          vy: 0,
+          initialTop: rect.top,
+          height: rect.height,
+          settled: false,
+          settledTime: 0,
+          floorRemoved: false,
+          hasExited: false
+        });
+        el.style.position = 'fixed';
+        el.style.left = rect.left + 'px';
+        el.style.top = rect.top + 'px';
+        el.style.margin = '0';
+      });
+
+      document.getElementById('container').style.display = 'none';
+
+      lastTime = performance.now();
+      requestAnimationFrame(update);
+    });
+
+    function update(currentTime) {
+      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
+      lastTime = currentTime;
+
+      const viewportHeight = window.innerHeight;
+      let allExited = true;
+
+      elements.forEach(function (obj) {
+        if (obj.hasExited) return;
+
+        obj.vy += GRAVITY * dt;
+        obj.y += obj.vy * dt;
+
+        const elementBottom = obj.initialTop + obj.y + obj.height;
+
+        if (elementBottom >= viewportHeight && !obj.floorRemoved) {
+          obj.y = viewportHeight - obj.initialTop - obj.height;
+          obj.vy = -obj.vy * BOUNCE_DAMPING;
+
+          if (Math.abs(obj.vy) < BOUNCE_THRESHOLD) {
+            obj.vy = 0;
+            if (!obj.settled) {
+              obj.settled = true;
+              obj.settledTime = currentTime;
+            }
+          }
+        }
+
+        if (obj.settled && !obj.floorRemoved && currentTime - obj.settledTime > SETTLE_DELAY) {
+          obj.floorRemoved = true;
+          obj.vy = 0;
+        }
+
+        obj.el.style.transform = 'translateY(' + obj.y + 'px)';
+
+        const elementTop = obj.initialTop + obj.y;
+        if (elementTop > viewportHeight) {
+          obj.hasExited = true;
+        } else {
+          allExited = false;
+        }
+      });
+
+      if (!darkModeTriggered && elements[0] && elements[0].hasExited) {
+        document.body.classList.add('dark');
+        darkModeTriggered = true;
+      }
+
+      if (!allExited) {
+        requestAnimationFrame(update);
+      }
+    }
+  </script>
+</body>
+</html>
