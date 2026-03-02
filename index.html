@@ -56,109 +56,26 @@
       margin-top: 1rem;
       letter-spacing: 0.05em;
     }
+
+    #text-404 .letter, #text-hint .letter {
+      display: inline-block;
+    }
+
+    #text-hint .letter-space {
+      display: inline-block;
+      width: 0.3em;
+    }
   </style>
 </head>
 <body>
   <div id="container">
     <div id="text-group">
-      <div id="text-404">404</div>
-      <div id="text-hint">don't click anywhere</div>
+      <div id="text-404"></div>
+      <div id="text-hint"></div>
     </div>
   </div>
-  <script>
-    const GRAVITY = 1800;
-    const BOUNCE_DAMPING = 0.3;
-    const BOUNCE_THRESHOLD = 60;
-
-    let started = false;
-    let velocity = 0;
-    let offsetY = 0;
-    let lastTime = null;
-    let settled = false;
-    let settledTime = 0;
-    let floorRemoved = false;
-
-    const textGroup = document.getElementById('text-group');
-    const text404 = document.getElementById('text-404');
-
-    document.addEventListener('click', function () {
-      if (started) return;
-      started = true;
-
-      // Capture current position before removing from flex layout
-      const rect = textGroup.getBoundingClientRect();
-
-      // Move text-group out of container and onto body directly
-      document.body.appendChild(textGroup);
-
-      // Pin it at the exact same position with fixed positioning
-      textGroup.style.position = 'fixed';
-      textGroup.style.left = rect.left + 'px';
-      textGroup.style.top = rect.top + 'px';
-      textGroup.style.width = rect.width + 'px';
-
-      // Hide the now-empty container
-      document.getElementById('container').style.display = 'none';
-
-      offsetY = 0;
-      velocity = 0;
-
-      requestAnimationFrame(update);
-    });
-
-    function update(currentTime) {
-      if (lastTime === null) {
-        lastTime = currentTime;
-        requestAnimationFrame(update);
-        return;
-      }
-
-      const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
-      lastTime = currentTime;
-
-      // Apply gravity
-      velocity += GRAVITY * dt;
-      offsetY += velocity * dt;
-
-      // Get floor boundary
-      const groupRect = textGroup.getBoundingClientRect();
-      const viewportH = window.innerHeight;
-      const initialTop = parseFloat(textGroup.style.top);
-      const groupHeight = groupRect.height;
-      const floorY = viewportH - initialTop - groupHeight;
-
-      // Bounce off bottom of viewport
-      if (!floorRemoved && offsetY >= floorY) {
-        offsetY = floorY;
-        velocity = -Math.abs(velocity) * BOUNCE_DAMPING;
-
-        if (Math.abs(velocity) < BOUNCE_THRESHOLD) {
-          velocity = 0;
-          if (!settled) {
-            settled = true;
-            settledTime = currentTime;
-          }
-        }
-      }
-
-      // After settling briefly at bottom, remove floor so it falls through
-      if (settled && !floorRemoved && currentTime - settledTime > 400) {
-        floorRemoved = true;
-        velocity = 100; // gentle push downward
-      }
-
-      // Apply transform
-      textGroup.style.transform = 'translateY(' + offsetY + 'px)';
-
-      // Check if 404 has exited the viewport
-      const rect404 = text404.getBoundingClientRect();
-      if (rect404.top >= viewportH) {
-        document.body.classList.add('dark');
-        return; // stop animation
-      }
-
-      requestAnimationFrame(update);
-    }
-  </script>
+  <script src="stage3.js"></script>
+  <script src="stage2.js"></script>
+  <script src="stage1.js"></script>
 </body>
 </html>
